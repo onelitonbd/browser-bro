@@ -13,8 +13,8 @@ android {
         applicationId = "com.browserbro.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = 2
+        versionName = "0.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -30,7 +30,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // For 0.0.1, sign the release with the debug keystore so the APK is
+            // For 0.0.2, sign the release with the debug keystore so the APK is
             // installable without managing a keystore secret. Swap to a real
             // keystore (storeFile/storePassword/keyAlias/keyPassword) before
             // Play Store submission.
@@ -71,7 +71,8 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+            // Also emit one "universal" APK so users never guess their CPU arch.
+            isUniversalApk = true
         }
     }
 }

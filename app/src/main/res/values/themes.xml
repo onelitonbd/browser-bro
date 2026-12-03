@@ -1,3 +1,11 @@
 <resources>
-    <style name="Theme.BrowserBro" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark, Chrome-like window chrome: no action bar, no title. -->
+    <style name="Theme.BrowserBro" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#202124</item>
+        <item name="android:statusBarColor">#292A2D</item>
+        <item name="android:navigationBarColor">#202124</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
 </resources>

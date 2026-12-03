@@ -176,7 +176,7 @@ object ApiKeyStore {
     private const val KEY_MODEL = "ai_model"
 
     var key: String?
-        get() = Prefs.get(PREFS, KEY_KEY, "")
+        get() = Prefs.get(PREFS, KEY_KEY, "").ifEmpty { null }
         set(value) = Prefs.set(PREFS, KEY_KEY, value ?: "")
 
     var model: String

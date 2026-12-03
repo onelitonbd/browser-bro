@@ -1,7 +1,8 @@
 name: Build & Release APK
 
-# Builds the release APK (ABI splits) and publishes it to a GitHub Release.
-# Triggered manually (workflow_dispatch) with a tag, or on push to the branch.
+# Builds the release APK (Chrome-style UI, ABI splits + universal) and
+# publishes it to a GitHub Release. No pull requests are opened by this
+# workflow — it only builds, uploads artifacts and (optionally) a release.
 on:
   push:
     branches:
@@ -10,16 +11,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v0.0.1)"
+        description: "Release tag (e.g. v0.0.2)"
         required: false
-        default: "v0.0.1"
+        default: "v0.0.2"
+      create_release:
+        description: "Publish a GitHub Release with the APKs"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build release APK (ABI splits)
+    name: Build release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -39,57 +49,78 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build release APK
-        id: build
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: List produced APKs
-        run: find app/build/outputs/apk -name "*.apk" -print
+      - name: Collect APKs
+        run: |
+          mkdir -p apk-out
+          cp app/build/outputs/apk/release/*.apk apk-out/
+          ls -lh apk-out
+          # Friendly, stable filenames: browser-bro-<version>-<abi>.apk
+          cd apk-out
+          for f in *.apk; do
+            new=$(echo "$f" | sed -E 's/^app-(arm64-v8a|armeabi-v7a|universal)-release\.apk$/browser-bro-0.0.2-\1.apk/')
+            if [ "$f" != "$new" ]; then mv "$f" "$new"; fi
+          done
+          ls -lh
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: apk-release
-          path: app/build/outputs/apk/release/*.apk
+          name: browser-bro-0.0.2-apk
+          path: apk-out/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
   release:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    # Only publish for manual runs (create_release=true) or pushes that carry a
+    # version tag in the commit message, so branch pushes don't spam releases.
+    if: |
+      github.event_name == 'workflow_dispatch' && inputs.create_release ||
+      contains(github.event.head_commit.message, '[release]')
 
     steps:
       - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: apk-release
+          name: browser-bro-0.0.2-apk
           path: apk/
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.tag || 'v0.0.1' }}
-          name: "Browser Bro ${{ github.event.inputs.tag || 'v0.0.1' }}"
+          tag_name: ${{ github.event.inputs.tag || 'v0.0.2' }}
+          name: "Browser Bro ${{ github.event.inputs.tag || 'v0.0.2' }}"
           files: apk/*.apk
+          make_latest: true
           body: |
-            ## Browser Bro ${{ github.event.inputs.tag || 'v0.0.1' }}
+            ## Browser Bro ${{ github.event.inputs.tag || 'v0.0.2' }}
 
-            First public release of Browser Bro — an AI-first Android browser.
+            Chrome-style browser with an AI copilot.
 
-            ### Included
-            - Chromium WebView browser engine with multi-tab support
-            - Address bar with search / URL detection
-            - History & bookmarks (on-device, Room)
-            - Incognito tabs, clear browsing data
-            - **AI assistant** with agent mode: the AI reads the page (compact snapshot, not raw DOM) and can navigate, click, type, scroll, and go back/forward
-            - **Permission gate**: every state-changing AI action requires explicit user approval
-            - Handoff for login / 2FA / payment steps
-            - Model-agnostic AI layer (default: Gemini, configurable in Settings)
-            - ABI split APKs (arm64-v8a + armeabi-v7a)
+            ### What's new in 0.0.2
+            - **Pixel-faithful Chrome UI**: home button, rounded omnibox pill,
+              new-tab `+`, square tab-count button and three-dot menu
+            - **Chrome New Tab Page**: Google wordmark, search pill,
+              "Google offered in: বাংলা", Trending searches, dark-theme footer
+            - **Real omnibox editing surface** with autofocus, select-all and
+              bookmark / history suggestions
+            - **Persistent tabs**: each tab keeps its own WebView, so scroll
+              position and form state survive tab switching
+            - **Tab switcher** grid, History and Bookmarks screens
+            - **Overflow menu**: new incognito tab, share, desktop site,
+              bookmark, clear browsing data, settings
+            - Chrome-accurate dark palette (`#202124` / `#292A2D` / `#303134`)
+            - AI assistant panel: reads the page and can act, still gated by
+              an explicit Allow/Deny dialog
 
             ### Install
-            Download the APK matching your device's architecture and install it.
-            Add your Gemini API key in **Settings** to enable the AI assistant.
+            - `browser-bro-0.0.2-universal.apk` — works on every phone (recommended)
+            - `browser-bro-0.0.2-arm64-v8a.apk` — modern 64-bit devices
+            - `browser-bro-0.0.2-armeabi-v7a.apk` — older 32-bit devices
 
-            Built automatically by GitHub Actions.
+            Add a Gemini API key in **⋮ → Settings** to enable the AI assistant.
           generate_release_notes: false
